@@ -163,6 +163,14 @@ class OpenSearchEventsHandler(Object):
                 return
 
         if (
+            self.charm.state.server.tls_ca_renewing
+            and self.charm.state.ca_and_certs_rotation_complete_in_cluster
+            and self.charm.tls_manager.read_stored_ca(OLD_CA_ALIAS)
+        ):
+            logger.debug("peer_relation_changed: CA rotation complete in cluster")
+            self.charm.tls_manager.finalize_ca_certs_rotation()
+
+        if (
             is_node_up := self.charm.cluster_manager.opensearch_client.is_node_up()
         ) and self.charm.apply_health(app=self.charm.unit.is_leader()) in [
             HealthColors.UNKNOWN,
@@ -1377,6 +1385,8 @@ class OpenSearchEventsHandler(Object):
         if event.after_upgrade or self.charm.substrate == Substrates.K8S:
             self.charm.upgrade_events._reconcile_upgrade()
 
+        self.post_start_ca_rotation()
+
         # update the peer cluster rel data with new IP in case of main cluster manager
         if self.charm.state.is_peer_cluster_provider() and self.charm.unit.is_leader():
             if (
@@ -1388,7 +1398,6 @@ class OpenSearchEventsHandler(Object):
                 event.defer()
                 return False
 
-        self.post_start_ca_rotation()
         return True
 
     def _on_restart_opensearch(self, event: RestartOpenSearch) -> None:
