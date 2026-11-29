@@ -509,12 +509,21 @@ class TlsManager(BaseManager):
             return False
 
         # Mark this unit as tls configured
-        if self.is_fully_configured():
-            self.state.server.tls_configured = True
-            peer_cluster_servers = self.state.all_peer_clusters_servers(remote=False)
-            for peer_cluster_server in peer_cluster_servers:
-                peer_cluster_server.tls_configured = True
+        if not self.state.server.tls_ca_renewing and self.is_fully_configured():
+            self.set_tls_configured()
         return True
+
+    def set_tls_configured(self) -> None:
+        """Sets the tls configured flag of the current unit."""
+        self.state.server.tls_configured = True
+        for peer_cluster_server in self.state.all_peer_clusters_servers(remote=False):
+            peer_cluster_server.tls_configured = True
+
+    def clear_tls_configured(self) -> None:
+        """Clears the tls configured flag of the current unit."""
+        del self.state.server.tls_configured
+        for peer_cluster_server in self.state.all_peer_clusters_servers(remote=False):
+            del peer_cluster_server.tls_configured
 
     def reconcile_k8s_runtime_resources(self) -> None:
         """Prepare the K8s runtime and restore TLS artifacts from secrets.

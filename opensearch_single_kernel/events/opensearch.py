@@ -1701,7 +1701,11 @@ class OpenSearchEventsHandler(Object):
 
         # request new certificates after rotating the CA
         if self.charm.state.server.tls_ca_renewing and self.charm.state.server.tls_ca_renewed:
-            self.request_new_unit_certificates()
+            if self.charm.tls_manager.all_tls_resources_stored(only_unit_resources=True):
+                if self.charm.tls_manager.is_fully_configured():
+                    self.charm.tls_manager.set_tls_configured()
+            else:
+                self.request_new_unit_certificates()
             if self.charm.unit.is_leader() and self.charm.state.is_main_orchestrator:
                 self.request_new_admin_certificate()
             else:
@@ -1725,11 +1729,7 @@ class OpenSearchEventsHandler(Object):
 
     def request_new_unit_certificates(self) -> None:
         """Requests a new certificate with the given scope and type from the tls operator."""
-        del self.charm.state.server.tls_configured
-        peer_cluster_servers = self.charm.state.all_peer_clusters_servers(remote=False)
-
-        for peer_cluster_server in peer_cluster_servers:
-            del peer_cluster_server.tls_configured
+        self.charm.tls_manager.clear_tls_configured()
 
         for cert_type in [CertType.UNIT_HTTP, CertType.UNIT_TRANSPORT]:
             secret = (

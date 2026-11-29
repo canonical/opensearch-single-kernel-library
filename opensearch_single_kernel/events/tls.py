@@ -624,6 +624,7 @@ class TLSEventsHandler(Object):
             if not self.charm.tls_manager.reload_tls_certificates():
                 self.charm.restart_opensearch_event.emit()
                 return
+            self.charm.tls_manager.set_tls_configured()
 
         self.charm.state.reset_ca_rotation_state()
         # if all certs are stored and CA rotation is complete in the cluster

@@ -1695,6 +1695,10 @@ def test_on_certificate_available_ca_rotation_second_stage_any_cluster_leader(
     )
     mocker.patch("opensearch_single_kernel.managers.tls.TlsManager.read_stored_ca")
     mocker.patch(
+        "opensearch_single_kernel.managers.tls.TlsManager.all_tls_resources_stored",
+        return_value=False,
+    )
+    mocker.patch(
         "opensearch_single_kernel.managers.exclusions.NodesExclusionsManager.delete_current"
     )
     mocker.patch(
@@ -1837,6 +1841,10 @@ def test_on_certificate_available_ca_rotation_second_stage_any_cluster_non_leade
     workload_class = _workload_class_name(substrate)
     mocker.patch(f"opensearch_single_kernel.workload.{substrate}.{workload_class}.run_cmd")
     mocker.patch("opensearch_single_kernel.managers.tls.TlsManager.read_stored_ca")
+    mocker.patch(
+        "opensearch_single_kernel.managers.tls.TlsManager.all_tls_resources_stored",
+        return_value=False,
+    )
     mocker.patch(
         "opensearch_single_kernel.managers.internal_users.InternalUsersManager.purge_initial_default_users"
     )
@@ -2584,3 +2592,21 @@ def test_on_relation_created_csr_reuse(harness, mocker, requested, expected):
     harness.charm.tls_events._on_tls_relation_created(MagicMock())
 
     request.assert_called_with(certificate_signing_request=expected)
+
+
+def test_post_start_ca_rotation_sets_tls_configured(harness, mocker):
+    """The tls_configured flag is set after a restart with certs from a new CA."""
+    charm = harness.charm
+    charm.state.server.tls_ca_renewing = True
+    charm.state.server.tls_ca_renewed = True
+    mocker.patch.object(charm.state, "reset_ca_rotation_state")
+    mocker.patch.object(charm.tls_manager, "read_stored_ca", return_value=None)
+    mocker.patch.object(charm.tls_manager, "all_tls_resources_stored", return_value=True)
+    mocker.patch.object(charm.tls_manager, "is_fully_configured", return_value=True)
+    mocker.patch.object(charm.tls_manager, "store_admin_tls_secrets_if_applies")
+    request = mocker.patch.object(charm.opensearch_events, "request_new_unit_certificates")
+
+    charm.opensearch_events.post_start_ca_rotation()
+
+    assert charm.state.server.tls_configured
+    request.assert_not_called()
