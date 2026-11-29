@@ -2610,3 +2610,23 @@ def test_post_start_ca_rotation_sets_tls_configured(harness, mocker):
 
     assert charm.state.server.tls_configured
     request.assert_not_called()
+
+
+@pytest.mark.parametrize("issued_by_current_ca", [True, False])
+def test_needs_new_cert(harness, mocker, issued_by_current_ca):
+    """A cert already issued by the current CA is not requested again."""
+    charm = harness.charm
+    cert_type = CertType.UNIT_HTTP
+    charm.state.secrets.put_object(Scope.UNIT, cert_type.val, {"csr": "unit-csr"})
+    mocker.patch(f"{TLS_REQUIRES}.get_certificate_signing_requests", return_value=[])
+    mocker.patch(
+        f"{TLS_REQUIRES}.get_provider_certificates",
+        return_value=[MagicMock(csr="unit-csr\n", revoked=False, certificate="cert")],
+    )
+    mocker.patch.object(charm.tls_manager, "read_stored_ca", return_value="ca")
+    mocker.patch(
+        "opensearch_single_kernel.events.opensearch.is_signed_by_ca",
+        return_value=issued_by_current_ca,
+    )
+
+    assert charm.opensearch_events._needs_new_cert(cert_type) is not issued_by_current_ca

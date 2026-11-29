@@ -80,6 +80,7 @@ from opensearch_single_kernel.events.custom_events import (
     StartOpenSearch,
 )
 from opensearch_single_kernel.managers.upgrades_k8s import UpgradesManagerK8s
+from opensearch_single_kernel.utils.certificates import is_signed_by_ca
 from opensearch_single_kernel.utils.helpers import format_unit_name
 from opensearch_single_kernel.utils.secrets import (
     breakdown_label,
@@ -1705,9 +1706,16 @@ class OpenSearchEventsHandler(Object):
                 if self.charm.tls_manager.is_fully_configured():
                     self.charm.tls_manager.set_tls_configured()
             else:
-                self.request_new_unit_certificates()
+                self.charm.tls_manager.clear_tls_configured()
+                if cert_types := [
+                    cert_type
+                    for cert_type in (CertType.UNIT_HTTP, CertType.UNIT_TRANSPORT)
+                    if self._needs_new_cert(cert_type)
+                ]:
+                    self.request_new_unit_certificates(cert_types)
             if self.charm.unit.is_leader() and self.charm.state.is_main_orchestrator:
-                self.request_new_admin_certificate()
+                if self._needs_new_cert(CertType.APP_ADMIN):
+                    self.request_new_admin_certificate()
             else:
                 self.charm.tls_manager.store_admin_tls_secrets_if_applies()
 
@@ -1727,11 +1735,41 @@ class OpenSearchEventsHandler(Object):
             del self.charm.state.server.is_cluster_manager_removed
             self.charm.restart_opensearch_event.emit()
 
-    def request_new_unit_certificates(self) -> None:
+    def _needs_new_cert(self, cert_type: CertType) -> bool:
+        """Whether a new certificate should be requested for the given type."""
+        if cert_type.val in self.charm.state.server.certs_reissue_pending:
+            return False
+
+        secrets = self.charm.tls_manager.get_secrets_for_cert_type(cert_type)
+        if not (csr := secrets.get("csr")):
+            return False
+
+        certs = self.charm.tls_events.certs
+        unfulfilled_csrs = {
+            request.csr.strip()
+            for request in certs.get_certificate_signing_requests(unfulfilled_only=True)
+        }
+        if csr.strip() in unfulfilled_csrs:
+            return False
+
+        if not (current_ca := self.charm.tls_manager.read_stored_ca()):
+            return True
+
+        for provider_cert in certs.get_provider_certificates():
+            if (
+                provider_cert.csr.strip() == csr.strip()
+                and not provider_cert.revoked
+                and is_signed_by_ca(provider_cert.certificate, current_ca)
+            ):
+                return False
+
+        return True
+
+    def request_new_unit_certificates(self, cert_types: list[CertType] | None = None) -> None:
         """Requests a new certificate with the given scope and type from the tls operator."""
         self.charm.tls_manager.clear_tls_configured()
 
-        for cert_type in [CertType.UNIT_HTTP, CertType.UNIT_TRANSPORT]:
+        for cert_type in cert_types or [CertType.UNIT_HTTP, CertType.UNIT_TRANSPORT]:
             secret = (
                 self.charm.state.server.transport_secrets
                 if cert_type == CertType.UNIT_TRANSPORT
