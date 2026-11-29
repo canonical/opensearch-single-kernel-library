@@ -464,6 +464,18 @@ class TLSEventsHandler(Object):
             logger.warning("No CSR provided for %s, nothing to reissue.", cert_type.val)
             return
 
+        # if request is not identical, use one-step request rather than revoke + re-request
+        new_csr = self.charm.tls_manager.get_secrets_for_cert_type(cert_type).get("csr")
+        if new_csr and new_csr.strip() != csr.strip():
+            self.certs.request_certificate_renewal(
+                old_certificate_signing_request=csr.encode("utf-8"),
+                new_certificate_signing_request=new_csr.encode("utf-8"),
+            )
+            self.charm.state.server.certs_reissue_pending = (
+                self.charm.state.server.certs_reissue_pending - {cert_type.val}
+            )
+            return
+
         logger.debug("Revoking the CSR of %s to request a new one.", cert_type.val)
         self.certs.request_certificate_revocation(csr.encode("utf-8"))
 

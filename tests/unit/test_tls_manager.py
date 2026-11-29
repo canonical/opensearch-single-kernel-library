@@ -1686,8 +1686,8 @@ def test_on_certificate_available_ca_rotation_second_stage_any_cluster_leader(
     generate_csr = mocker.patch("opensearch_single_kernel.managers.tls.generate_csr")
     workload_class = _workload_class_name(substrate)
     mocker.patch(f"opensearch_single_kernel.workload.{substrate}.{workload_class}.run_cmd")
-    request_certificate_revocation = mocker.patch(
-        "opensearch_single_kernel.lib.charms.tls_certificates_interface.v3.tls_certificates.TLSCertificatesRequiresV3.request_certificate_revocation"
+    request_certificate_reissue = mocker.patch(
+        "opensearch_single_kernel.events.tls.TLSEventsHandler.request_certificate_reissue"
     )
     mocker.patch("opensearch_single_kernel.managers.cluster.ClusterManager.wait_for_opensearch_up")
     mocker.patch(
@@ -1795,13 +1795,11 @@ def test_on_certificate_available_ca_rotation_second_stage_any_cluster_leader(
     assert generate_csr.call_count == (3 if is_main else 2)
 
     # new unit certs
-    revoked = [call(b"csr-http"), call(b"csr-transport")] + ([call(b"old_csr")] if is_main else [])
-    assert request_certificate_revocation.call_args_list == revoked
-
-    assert harness.charm.state.server.certs_reissue_pending == {
-        CertType.UNIT_HTTP.val,
-        CertType.UNIT_TRANSPORT.val,
-    } | ({CertType.APP_ADMIN.val} if is_main else set())
+    reissued = [
+        call(CertType.UNIT_HTTP, "csr-http"),
+        call(CertType.UNIT_TRANSPORT, "csr-transport"),
+    ] + ([call(CertType.APP_ADMIN, "old_csr")] if is_main else [])
+    assert request_certificate_reissue.call_args_list == reissued
 
     add_status.assert_not_called()
 
@@ -1848,8 +1846,8 @@ def test_on_certificate_available_ca_rotation_second_stage_any_cluster_non_leade
     mocker.patch(
         "opensearch_single_kernel.managers.internal_users.InternalUsersManager.purge_initial_default_users"
     )
-    request_certificate_revocation = mocker.patch(
-        "opensearch_single_kernel.lib.charms.tls_certificates_interface.v3.tls_certificates.TLSCertificatesRequiresV3.request_certificate_revocation"
+    request_certificate_reissue = mocker.patch(
+        "opensearch_single_kernel.events.tls.TLSEventsHandler.request_certificate_reissue"
     )
     mocker.patch("opensearch_single_kernel.managers.cluster.ClusterManager.wait_for_opensearch_up")
     mocker.patch(
@@ -1943,15 +1941,10 @@ def test_on_certificate_available_ca_rotation_second_stage_any_cluster_non_leade
     # Note that the old flag is left intact
     assert harness.charm.state.server.tls_ca_renewing
 
-    assert request_certificate_revocation.call_count == 2
-    request_certificate_revocation.assert_has_calls(
-        [call(csr_http_old.encode()), call(csr_transport_old.encode())]
-    )
-
-    assert harness.charm.state.server.certs_reissue_pending == {
-        CertType.UNIT_HTTP.val,
-        CertType.UNIT_TRANSPORT.val,
-    }
+    assert request_certificate_reissue.call_args_list == [
+        call(CertType.UNIT_HTTP, csr_http_old),
+        call(CertType.UNIT_TRANSPORT, csr_transport_old),
+    ]
 
     assert (
         harness.charm.state.secrets.get_object(Scope.UNIT, CertType.UNIT_HTTP.val)["csr"]
@@ -2630,3 +2623,20 @@ def test_needs_new_cert(harness, mocker, issued_by_current_ca):
     )
 
     assert charm.opensearch_events._needs_new_cert(cert_type) is not issued_by_current_ca
+
+
+def test_request_certificate_reissue_different_csr(harness, mocker):
+    """A changed CSR is renewed in one step"""
+    charm = harness.charm
+    cert_type = CertType.UNIT_HTTP
+    charm.state.secrets.put_object(Scope.UNIT, cert_type.val, {"csr": "new-csr"})
+    charm.state.server.certs_reissue_pending = {cert_type.val}
+    renewal = mocker.patch(f"{TLS_REQUIRES}.request_certificate_renewal")
+
+    charm.tls_events.request_certificate_reissue(cert_type, "old-csr")
+
+    renewal.assert_called_once_with(
+        old_certificate_signing_request=b"old-csr",
+        new_certificate_signing_request=b"new-csr",
+    )
+    assert not charm.state.server.certs_reissue_pending
