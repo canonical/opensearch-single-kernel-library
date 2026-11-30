@@ -125,6 +125,8 @@ class PeerClusterEventsHandler(Object):
             event.defer()
             return
 
+        self.charm.tls_manager.finalize_ca_certs_rotation_if_complete()
+
         # if this is a failover orchestrator, check if it should promote itself
         if (
             deployment_desc.typ == DeploymentType.FAILOVER_ORCHESTRATOR
@@ -302,6 +304,8 @@ class PeerClusterEventsHandler(Object):
             len(event.relation.units) == 0
         ):  # ensure not a deferred event from a departed orchestrator
             return
+
+        self.charm.tls_manager.finalize_ca_certs_rotation_if_complete()
 
         if not (data := event.relation.data.get(event.app)):
             logger.debug("No data found in relation.")

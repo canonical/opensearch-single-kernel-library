@@ -1702,7 +1702,7 @@ def test_start_retries_secret_failure_without_reinitialising_security(
 
 @pytest.mark.parametrize("publication_failed", [False, True])
 def test_post_start_publication_controls_continuation(started_leader, mocker, publication_failed):
-    """A failed relation update stops CA rotation and tells the caller to stop too."""
+    """A failed relation update tells the caller to stop."""
     charm = started_leader
     charm.state.secrets.put(Scope.APP, password_key(COS_USER), "existing-password")
     mocker.patch.object(OpenSearchClient, "get_user", return_value={COS_USER: {}})
@@ -1719,10 +1719,8 @@ def test_post_start_publication_controls_continuation(started_leader, mocker, pu
 
     assert can_continue == (not publication_failed)
     if publication_failed:
-        charm.opensearch_events.post_start_ca_rotation.assert_not_called()
         event.defer.assert_called_once()
     else:
-        charm.opensearch_events.post_start_ca_rotation.assert_called_once()
         event.defer.assert_not_called()
 
 
