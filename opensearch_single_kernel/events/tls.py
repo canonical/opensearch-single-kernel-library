@@ -39,6 +39,7 @@ from opensearch_single_kernel.lib.charms.tls_certificates_interface.v3.tls_certi
     CertificateInvalidatedEvent,
     TLSCertificatesRequiresV3,
 )
+from opensearch_single_kernel.utils.certificates import ca_fingerprints
 from opensearch_single_kernel.utils.helpers import generate_password
 from opensearch_single_kernel.utils.secrets import password_key
 
@@ -280,6 +281,15 @@ class TLSEventsHandler(Object):
         if not self.charm.unit.is_leader() and scope == Scope.APP:
             return
 
+        # skip a deferred event if the provider has issued another cert for same csr
+        if any(
+            provider_cert.csr.strip() == event.certificate_signing_request.strip()
+            and provider_cert.certificate.strip() != event.certificate.strip()
+            for provider_cert in self.certs.get_provider_certificates()
+        ):
+            logger.debug("Ignoring a replaced %s certificate.", cert_type.val)
+            return
+
         old_cert = secrets.get("cert", None)
         ca_chain = "\n".join(event.chain[::-1])
 
@@ -299,7 +309,7 @@ class TLSEventsHandler(Object):
             event.defer()
             return
         logger.debug("Current stored CA: %s, New CA: %s", current_stored_ca, event.ca)
-        if current_stored_ca != event.ca:
+        if ca_fingerprints(current_stored_ca) != ca_fingerprints(event.ca):
             if not self.charm.tls_manager.store_new_ca(
                 cert_type,
                 create_store_pwd=self.charm.unit.is_leader() and is_main_orchestrator,
@@ -452,6 +462,18 @@ class TLSEventsHandler(Object):
         """
         if not (csr := old_csr):
             logger.warning("No CSR provided for %s, nothing to reissue.", cert_type.val)
+            return
+
+        # if request is not identical, use one-step request rather than revoke + re-request
+        new_csr = self.charm.tls_manager.get_secrets_for_cert_type(cert_type).get("csr")
+        if new_csr and new_csr.strip() != csr.strip():
+            self.certs.request_certificate_renewal(
+                old_certificate_signing_request=csr.encode("utf-8"),
+                new_certificate_signing_request=new_csr.encode("utf-8"),
+            )
+            self.charm.state.server.certs_reissue_pending = (
+                self.charm.state.server.certs_reissue_pending - {cert_type.val}
+            )
             return
 
         logger.debug("Revoking the CSR of %s to request a new one.", cert_type.val)
@@ -614,6 +636,7 @@ class TLSEventsHandler(Object):
             if not self.charm.tls_manager.reload_tls_certificates():
                 self.charm.restart_opensearch_event.emit()
                 return
+            self.charm.tls_manager.set_tls_configured()
 
         self.charm.state.reset_ca_rotation_state()
         # if all certs are stored and CA rotation is complete in the cluster
