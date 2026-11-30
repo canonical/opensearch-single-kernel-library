@@ -162,13 +162,7 @@ class OpenSearchEventsHandler(Object):
                 event.defer()
                 return
 
-        if (
-            self.charm.state.server.tls_ca_renewing
-            and self.charm.state.ca_and_certs_rotation_complete_in_cluster
-            and self.charm.tls_manager.read_stored_ca(OLD_CA_ALIAS)
-        ):
-            logger.debug("peer_relation_changed: CA rotation complete in cluster")
-            self.charm.tls_manager.finalize_ca_certs_rotation()
+        self.charm.tls_manager.finalize_ca_certs_rotation_if_complete()
 
         if (
             is_node_up := self.charm.cluster_manager.opensearch_client.is_node_up()
@@ -1711,11 +1705,11 @@ class OpenSearchEventsHandler(Object):
 
         # request new certificates after rotating the CA
         if self.charm.state.server.tls_ca_renewing and self.charm.state.server.tls_ca_renewed:
+            self.charm.tls_manager.clear_tls_configured()
             if self.charm.tls_manager.all_tls_resources_stored(only_unit_resources=True):
                 if self.charm.tls_manager.is_fully_configured():
                     self.charm.tls_manager.set_tls_configured()
             else:
-                self.charm.tls_manager.clear_tls_configured()
                 if cert_types := [
                     cert_type
                     for cert_type in (CertType.UNIT_HTTP, CertType.UNIT_TRANSPORT)

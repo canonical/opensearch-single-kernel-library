@@ -709,6 +709,16 @@ class TlsManager(BaseManager):
             logger.error("Error updating the request CA during rotation finalization: %s", e)
             return False
 
+    def finalize_ca_certs_rotation_if_complete(self) -> None:
+        """Finalize the CA rotation if it is complete in the cluster."""
+        if (
+            self.state.server.tls_ca_renewing
+            and self.state.ca_and_certs_rotation_complete_in_cluster
+            and self.read_stored_ca(OLD_CA_ALIAS)
+        ):
+            logger.debug("CA rotation complete in cluster")
+            self.finalize_ca_certs_rotation()
+
     def get_unit_certificates(self) -> dict[CertType, str]:
         """Retrieve the list of certificates for this unit."""
         certs = {}
