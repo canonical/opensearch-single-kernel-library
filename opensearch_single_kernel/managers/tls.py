@@ -509,12 +509,21 @@ class TlsManager(BaseManager):
             return False
 
         # Mark this unit as tls configured
-        if self.is_fully_configured():
-            self.state.server.tls_configured = True
-            peer_cluster_servers = self.state.all_peer_clusters_servers(remote=False)
-            for peer_cluster_server in peer_cluster_servers:
-                peer_cluster_server.tls_configured = True
+        if not self.state.server.tls_ca_renewing and self.is_fully_configured():
+            self.set_tls_configured()
         return True
+
+    def set_tls_configured(self) -> None:
+        """Sets the tls configured flag of the current unit."""
+        self.state.server.tls_configured = True
+        for peer_cluster_server in self.state.all_peer_clusters_servers(remote=False):
+            peer_cluster_server.tls_configured = True
+
+    def clear_tls_configured(self) -> None:
+        """Clears the tls configured flag of the current unit."""
+        del self.state.server.tls_configured
+        for peer_cluster_server in self.state.all_peer_clusters_servers(remote=False):
+            del peer_cluster_server.tls_configured
 
     def reconcile_k8s_runtime_resources(self) -> None:
         """Prepare the K8s runtime and restore TLS artifacts from secrets.
@@ -699,6 +708,16 @@ class TlsManager(BaseManager):
         except OpenSearchFileOperationError as e:
             logger.error("Error updating the request CA during rotation finalization: %s", e)
             return False
+
+    def finalize_ca_certs_rotation_if_complete(self) -> None:
+        """Finalize the CA rotation if it is complete in the cluster."""
+        if (
+            self.state.server.tls_ca_renewing
+            and self.state.ca_and_certs_rotation_complete_in_cluster
+            and self.read_stored_ca(OLD_CA_ALIAS)
+        ):
+            logger.debug("CA rotation complete in cluster")
+            self.finalize_ca_certs_rotation()
 
     def get_unit_certificates(self) -> dict[CertType, str]:
         """Retrieve the list of certificates for this unit."""
