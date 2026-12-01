@@ -204,8 +204,8 @@ MAX_HEAP_SIZE_IN_KB = 31 * _1GB_IN_KB  # 31GB in KB
 PERFORMANCE_PROFILE = "profile"
 # Opensearch Snap revision
 OPENSEARCH_SNAP_REVISIONS = {
-    "x86_64": "407",
-    "aarch64": "409",
+    "x86_64": "412",
+    "aarch64": "413",
 }
 
 # OpenSearch Users and roles
