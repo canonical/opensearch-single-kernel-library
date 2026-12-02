@@ -160,6 +160,44 @@ prepare: |
     done
     sudo iptables -P FORWARD ACCEPT
 
+    # Canonical K8s defaults its pod CIDR to 10.1.0.0/16, the same range GitHub-hosted Azure
+    # runners use for their host network, so a pod handed the gateway address cannot reach
+    # DNS, the controller or the apiserver. concierge has no pod-cidr option but adopts an
+    # already-bootstrapped node (and still applies its features), so bootstrap here first.
+    POD_CIDR="10.42.0.0/16"
+    NODE_IP="$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i <= NF; i++) if ($i == "src") {print $(i + 1); exit}}')"
+    if [[ ${NODE_IP%.*.*} == "${POD_CIDR%%.0.0/*}" ]]
+    then
+      echo "pod CIDR $POD_CIDR contains this runner's own address $NODE_IP; pick another" >&2
+      exit 1
+    fi
+    if ! k8s status >/dev/null 2>&1
+    then
+      # Read the channel from concierge-k8s.yaml so the two cannot drift apart
+      K8S_CHANNEL="$(awk '/^ *k8s:/ {f = 1} f && /channel:/ {print $2; exit}' concierge-k8s.yaml)"
+      if [[ -z $K8S_CHANNEL ]]
+      then
+        echo "could not read the k8s channel from concierge-k8s.yaml" >&2
+        exit 1
+      fi
+      snap install k8s --classic --channel="$K8S_CHANNEL"
+      # The pre-init check refuses to bootstrap while /run/containerd exists
+      systemctl stop containerd.service 2>/dev/null || true
+      rm -rf /run/containerd
+      # `--file` replaces the default cluster-config, so list the default features;
+      # load-balancer is enabled by concierge from concierge-k8s.yaml
+      printf '%s\n' \
+        'cluster-config:' \
+        '  network: {enabled: true}' \
+        '  dns: {enabled: true}' \
+        '  local-storage: {enabled: true}' \
+        '  gateway: {enabled: true}' \
+        '  metrics-server: {enabled: true}' \
+        "pod-cidr: $POD_CIDR" \
+        > /tmp/k8s-bootstrap-config.yaml
+      k8s bootstrap --timeout 5m --file /tmp/k8s-bootstrap-config.yaml
+    fi
+
     concierge prepare --trace -c concierge-k8s.yaml
     # k8s status --wait-ready returns as soon as 1 node is ready
     # (see https://github.com/canonical/k8s-snap/issues/1789)
