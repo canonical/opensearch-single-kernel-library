@@ -8,11 +8,28 @@ from asyncio import gather
 from pytest_operator.plugin import OpsTest
 
 
-async def juju_cli_deploy(ops: OpsTest, charm: str, app: str, *args: str):
-    """`juju deploy` through the CLI, in the model of `$ops`"""
-    await ops.juju(
-        "deploy", charm, app, *args, check=True, fail_msg=f"Failed to deploy {app}"
-    )
+async def juju_cli_deploy(
+    ops: OpsTest,
+    charm: str,
+    app: str,
+    channel: str,
+    base: str,
+    revision: int | None = None,
+    trust: bool = True,
+    resources: dict[str, str] | None = None,
+    config: dict[str, str] | None = None,
+):
+    """Run `juju deploy` through the CLI, in the model of `$ops`"""
+    args = ["deploy", charm, app, "--channel", channel, "--base", base]
+    if revision is not None:
+        args += ["--revision", str(revision)]
+    if trust:
+        args.append("--trust")
+    for name, image in (resources or {}).items():
+        args += ["--resource", f"{name}={image}"]
+    for key, value in (config or {}).items():
+        args += ["--config", f"{key}={value}"]
+    await ops.juju(*args, check=True, fail_msg=f"Failed to deploy {app}")
 
 
 async def deploy_hydra(ops: OpsTest):
@@ -20,11 +37,10 @@ async def deploy_hydra(ops: OpsTest):
         ops,
         "hydra",
         "hydra",
-        "--channel", "latest/edge",
-        "--revision", "339",
-        "--base", "ubuntu@22.04",
-        "--trust",
-        "--resource", "oci-image=ghcr.io/canonical/hydra:2.3.0-canonical",
+        channel="latest/edge",
+        revision=339,
+        base="ubuntu@22.04",
+        resources={"oci-image": "ghcr.io/canonical/hydra:2.3.0-canonical"},
     )
 
 
@@ -33,11 +49,10 @@ async def deploy_kratos(ops: OpsTest):
         ops,
         "kratos",
         "kratos",
-        "--channel", "latest/edge",
-        "--revision", "500",
-        "--base", "ubuntu@22.04",
-        "--trust",
-        "--resource", "oci-image=ghcr.io/canonical/kratos:1.3.1",
+        channel="latest/edge",
+        revision=500,
+        base="ubuntu@22.04",
+        resources={"oci-image": "ghcr.io/canonical/kratos:1.3.1"},
     )
 
 
@@ -45,8 +60,8 @@ async def deploy_kratos_external_idp_integrator(ops: OpsTest):
     await ops.model.deploy(
         "kratos-external-idp-integrator",
         application_name="kratos-external-idp-integrator",
-        channel="latest/edge",
-        revision=245,
+        channel="latest/stable",
+        revision=299,
         series="jammy",
         num_units=1,
     )
@@ -57,11 +72,10 @@ async def deploy_login_ui(ops: OpsTest):
         ops,
         "identity-platform-login-ui-operator",
         "identity-platform-login-ui-operator",
-        "--channel", "latest/edge",
-        "--revision", "146",
-        "--base", "ubuntu@22.04",
-        "--trust",
-        "--resource", "oci-image=ghcr.io/canonical/identity-platform-login-ui:v0.21.2",
+        channel="latest/stable",
+        revision=146,
+        base="ubuntu@22.04",
+        resources={"oci-image": "ghcr.io/canonical/identity-platform-login-ui:v0.21.2"},
     )
 
 
@@ -70,13 +84,12 @@ async def deploy_postgresql(ops: OpsTest):
         ops,
         "postgresql-k8s",
         "postgresql-k8s",
-        "--channel", "14/stable",
-        "--base", "ubuntu@22.04",
-        "--trust",
-        "--config", "plugin_pg_trgm_enable=true",
-        "--config", "plugin_btree_gin_enable=true",
-        "--resource",
-        "postgresql-image=ghcr.io/canonical/charmed-postgresql@sha256:e2283194f7f8d9997fb06f0fd1ab0ec3938ce73ac001133bd8fd393ebe83acc7",
+        channel="14/stable",
+        base="ubuntu@22.04",
+        config={"plugin_pg_trgm_enable": "true", "plugin_btree_gin_enable": "true"},
+        resources={
+            "postgresql-image": "ghcr.io/canonical/charmed-postgresql@sha256:e2283194f7f8d9997fb06f0fd1ab0ec3938ce73ac001133bd8fd393ebe83acc7"
+        },
     )
 
 
@@ -94,11 +107,10 @@ async def deploy_traefik_admin(ops: OpsTest):
         ops,
         "traefik-k8s",
         "traefik-admin",
-        "--channel", "latest/stable",
-        "--revision", "176",
-        "--base", "ubuntu@20.04",
-        "--trust",
-        "--resource", "traefik-image=docker.io/ubuntu/traefik:2-22.04",
+        channel="latest/stable",
+        revision=176,
+        base="ubuntu@20.04",
+        resources={"traefik-image": "docker.io/ubuntu/traefik:2-22.04"},
     )
 
 
@@ -107,11 +119,10 @@ async def deploy_traefik_public(ops: OpsTest):
         ops,
         "traefik-k8s",
         "traefik-public",
-        "--channel", "latest/stable",
-        "--revision", "176",
-        "--base", "ubuntu@20.04",
-        "--trust",
-        "--resource", "traefik-image=docker.io/ubuntu/traefik:2-22.04",
+        channel="latest/stable",
+        revision=176,
+        base="ubuntu@20.04",
+        resources={"traefik-image": "docker.io/ubuntu/traefik:2-22.04"},
     )
 
 
@@ -145,7 +156,9 @@ async def deploy_identity_platform(ops: OpsTest):
         ops.model.integrate("hydra:public-ingress", "traefik-public:ingress"),
         ops.model.integrate("kratos:admin-ingress", "traefik-admin:ingress"),
         ops.model.integrate("kratos:public-ingress", "traefik-public:ingress"),
-        ops.model.integrate("identity-platform-login-ui-operator:ingress", "traefik-public:ingress"),
+        ops.model.integrate(
+            "identity-platform-login-ui-operator:ingress", "traefik-public:ingress"
+        ),
         ops.model.integrate(
             "identity-platform-login-ui-operator:hydra-endpoint-info", "hydra:hydra-endpoint-info"
         ),
@@ -155,9 +168,13 @@ async def deploy_identity_platform(ops: OpsTest):
         ops.model.integrate(
             "identity-platform-login-ui-operator:ui-endpoint-info", "kratos:ui-endpoint-info"
         ),
-        ops.model.integrate("identity-platform-login-ui-operator:kratos-info", "kratos:kratos-info"),
+        ops.model.integrate(
+            "identity-platform-login-ui-operator:kratos-info", "kratos:kratos-info"
+        ),
         ops.model.integrate("traefik-admin:certificates", "self-signed-certificates:certificates"),
-        ops.model.integrate("traefik-public:certificates", "self-signed-certificates:certificates"),
+        ops.model.integrate(
+            "traefik-public:certificates", "self-signed-certificates:certificates"
+        ),
     )
 
     # kratos-external-idp-integrator stays blocked (no client_secret), same as with the bundle

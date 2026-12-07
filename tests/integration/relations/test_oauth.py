@@ -11,9 +11,6 @@ import pytest
 import requests
 from juju.client.client import Action
 from juju.model import Model
-from tests.integration.relations.identity_platform import (
-    deploy_identity_platform,
-)
 from pytest_operator.plugin import OpsTest
 
 from opensearch_single_kernel.common.statuses import (
@@ -21,6 +18,9 @@ from opensearch_single_kernel.common.statuses import (
 )
 from tests.integration.conftest import APP_NAME, CONFIG_OPTS
 from tests.integration.helpers import get_leader_unit_ip, wait_until
+from tests.integration.relations.identity_platform import (
+    deploy_identity_platform,
+)
 
 pytest_plugins = ["oauth_tools.fixtures"]
 
