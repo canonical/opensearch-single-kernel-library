@@ -11,8 +11,8 @@ import pytest
 import requests
 from juju.client.client import Action
 from juju.model import Model
-from oauth_tools import (
-    deploy_identity_bundle,
+from tests.integration.relations.identity_platform import (
+    deploy_identity_platform,
 )
 from pytest_operator.plugin import OpsTest
 
@@ -78,10 +78,7 @@ async def test_deploy(
             config=DATA_INTEGRATOR_CONFIG,
         ),
     )
-    await deploy_identity_bundle(
-        ops_test=k8s_ops,
-        bundle_url="./tests/integration/bundle-iam.yaml",
-    )
+    await deploy_identity_platform(k8s_ops)
     await gather(
         ops_test.model.wait_for_idle(timeout=1000),
         k8s_ops.model.wait_for_idle(timeout=1000),
