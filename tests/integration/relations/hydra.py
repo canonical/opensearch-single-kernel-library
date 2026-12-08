@@ -150,7 +150,7 @@ async def deploy_identity_platform(ops: OpsTest):
         deploy_postgresql(ops),
         deploy_self_signed_certificates(ops),
         deploy_traefik_admin(ops),
-        deploy_traefik_public(ops)
+        deploy_traefik_public(ops),
     )
 
     await gather(
