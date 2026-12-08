@@ -450,7 +450,7 @@ async def test_deploy(
         ),
     )
 
-    await model.wait_for_idle(timeout=1800)
+    await model.wait_for_idle()
 
     await asyncio.gather(
         model.integrate(f"{MAIN_APP}:peer-cluster-orchestrator", f"{DATA_APP}:peer-cluster"),

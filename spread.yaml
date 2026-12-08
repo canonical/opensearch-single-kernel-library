@@ -171,6 +171,18 @@ prepare: |
       echo "pod CIDR $POD_CIDR contains this runner's own address $NODE_IP; pick another" >&2
       exit 1
     fi
+    # Read the load-balancer range from concierge-k8s.yaml so the two cannot drift apart
+    LB_CIDR="$(awk '/^ *load-balancer:/ {f = 1} f && /cidrs:/ {gsub(/"/, "", $2); print $2; exit}' concierge-k8s.yaml)"
+    if [[ -z $LB_CIDR ]]
+    then
+      echo "could not read the load-balancer cidrs from concierge-k8s.yaml" >&2
+      exit 1
+    fi
+    if [[ ${NODE_IP%.*} == "${LB_CIDR%.*}" ]]
+    then
+      echo "load-balancer range $LB_CIDR contains this runner's own address $NODE_IP; pick another" >&2
+      exit 1
+    fi
     if ! k8s status >/dev/null 2>&1
     then
       # Read the channel from concierge-k8s.yaml so the two cannot drift apart
