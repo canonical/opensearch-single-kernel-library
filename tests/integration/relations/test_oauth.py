@@ -18,11 +18,9 @@ from opensearch_single_kernel.common.statuses import (
 )
 from tests.integration.conftest import APP_NAME, CONFIG_OPTS
 from tests.integration.helpers import get_leader_unit_ip, wait_until
-from tests.integration.relations.identity_platform import (
+from tests.integration.relations.hydra import (
     deploy_identity_platform,
 )
-
-pytest_plugins = ["oauth_tools.fixtures"]
 
 IDENTITY_PLATFORM_NAME = "identity-platform"
 DATA_INTEGRATOR_NAME = "data-integrator"

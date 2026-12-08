@@ -13,14 +13,16 @@ async def juju_cli_deploy(
     charm: str,
     app: str,
     channel: str,
-    base: str,
+    base: str | None = None,
     revision: int | None = None,
     trust: bool = True,
     resources: dict[str, str] | None = None,
     config: dict[str, str] | None = None,
 ):
     """Run `juju deploy` through the CLI, in the model of `$ops`"""
-    args = ["deploy", charm, app, "--channel", channel, "--base", base]
+    args = ["deploy", charm, app, "--channel", channel]
+    if base is not None:
+        args += ["--base", base]
     if revision is not None:
         args += ["--revision", str(revision)]
     if trust:
@@ -33,6 +35,7 @@ async def juju_cli_deploy(
 
 
 async def deploy_hydra(ops: OpsTest):
+    """Deploy Hydra, the OAuth 2.0 and OpenID Connect server."""
     await juju_cli_deploy(
         ops,
         "hydra",
@@ -45,6 +48,7 @@ async def deploy_hydra(ops: OpsTest):
 
 
 async def deploy_kratos(ops: OpsTest):
+    """Deploy Kratos, the identity and user management service."""
     await juju_cli_deploy(
         ops,
         "kratos",
@@ -57,22 +61,24 @@ async def deploy_kratos(ops: OpsTest):
 
 
 async def deploy_kratos_external_idp_integrator(ops: OpsTest):
-    await ops.model.deploy(
+    """Deploy the integrator for an external identity provider."""
+    await juju_cli_deploy(
+        ops,
         "kratos-external-idp-integrator",
-        application_name="kratos-external-idp-integrator",
+        "kratos-external-idp-integrator",
         channel="latest/stable",
-        revision=299,
-        series="jammy",
-        num_units=1,
+        base="ubuntu@22.04",
+        trust=False,
     )
 
 
 async def deploy_login_ui(ops: OpsTest):
+    """Deploy the identity platform login UI."""
     await juju_cli_deploy(
         ops,
         "identity-platform-login-ui-operator",
         "identity-platform-login-ui-operator",
-        channel="latest/stable",
+        channel="latest/edge",
         revision=146,
         base="ubuntu@22.04",
         resources={"oci-image": "ghcr.io/canonical/identity-platform-login-ui:v0.21.2"},
@@ -80,6 +86,7 @@ async def deploy_login_ui(ops: OpsTest):
 
 
 async def deploy_postgresql(ops: OpsTest):
+    """Deploy PostgreSQL, the database for Hydra and Kratos."""
     await juju_cli_deploy(
         ops,
         "postgresql-k8s",
@@ -94,15 +101,18 @@ async def deploy_postgresql(ops: OpsTest):
 
 
 async def deploy_self_signed_certificates(ops: OpsTest):
-    await ops.model.deploy(
+    """Deploy the self-signed certificates provider."""
+    await juju_cli_deploy(
+        ops,
         "self-signed-certificates",
-        application_name="self-signed-certificates",
+        "self-signed-certificates",
         channel="1/stable",
-        num_units=1,
+        trust=False,
     )
 
 
 async def deploy_traefik_admin(ops: OpsTest):
+    """Deploy the Traefik ingress for admin endpoints."""
     await juju_cli_deploy(
         ops,
         "traefik-k8s",
@@ -115,6 +125,7 @@ async def deploy_traefik_admin(ops: OpsTest):
 
 
 async def deploy_traefik_public(ops: OpsTest):
+    """Deploy the Traefik ingress for public endpoints."""
     await juju_cli_deploy(
         ops,
         "traefik-k8s",
@@ -131,7 +142,7 @@ async def deploy_identity_platform(ops: OpsTest):
 
     `ops` must be the OpsTest of the Kubernetes model.
     """
-    results = await gather(
+    await gather(
         deploy_hydra(ops),
         deploy_kratos(ops),
         deploy_kratos_external_idp_integrator(ops),
@@ -139,11 +150,8 @@ async def deploy_identity_platform(ops: OpsTest):
         deploy_postgresql(ops),
         deploy_self_signed_certificates(ops),
         deploy_traefik_admin(ops),
-        deploy_traefik_public(ops),
-        return_exceptions=True,
+        deploy_traefik_public(ops)
     )
-    errors = [r for r in results if isinstance(r, Exception)]
-    assert not errors, f"Deploy failures: {errors}"
 
     await gather(
         ops.model.integrate("hydra:pg-database", "postgresql-k8s:database"),
