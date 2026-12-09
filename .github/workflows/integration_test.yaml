@@ -175,7 +175,6 @@ jobs:
           vm.swappiness=0
           net.ipv4.tcp_retries2=5
           fs.file-max=1048576
-          fs.inotify.max_user_instances=8192
           EOT
 
           sudo sysctl -p

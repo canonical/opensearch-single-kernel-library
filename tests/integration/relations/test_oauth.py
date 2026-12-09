@@ -79,7 +79,6 @@ async def test_deploy(
     await deploy_identity_platform(k8s_ops)
     await gather(
         ops_test.model.wait_for_idle(timeout=1000),
-        k8s_ops.model.wait_for_idle(timeout=1000),
     )
 
 

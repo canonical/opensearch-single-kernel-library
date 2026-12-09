@@ -7,6 +7,8 @@ from asyncio import gather
 
 from pytest_operator.plugin import OpsTest
 
+JAMMY_BASE="ubuntu@22.04"
+RESOLUTE_BASE="ubuntu@26.04"
 
 async def juju_cli_deploy(
     ops: OpsTest,
@@ -31,6 +33,7 @@ async def juju_cli_deploy(
         args += ["--resource", f"{name}={image}"]
     for key, value in (config or {}).items():
         args += ["--config", f"{key}={value}"]
+    #Use the juju CLI instead of `model.deploy`: libjuju can't pass OCI image resources for Charmhub charms.
     await ops.juju(*args, check=True, fail_msg=f"Failed to deploy {app}")
 
 
@@ -42,7 +45,7 @@ async def deploy_hydra(ops: OpsTest):
         "hydra",
         channel="latest/edge",
         revision=339,
-        base="ubuntu@22.04",
+        base=JAMMY_BASE,
         resources={"oci-image": "ghcr.io/canonical/hydra:2.3.0-canonical"},
     )
 
@@ -55,7 +58,7 @@ async def deploy_kratos(ops: OpsTest):
         "kratos",
         channel="latest/edge",
         revision=500,
-        base="ubuntu@22.04",
+        base=JAMMY_BASE,
         resources={"oci-image": "ghcr.io/canonical/kratos:1.3.1"},
     )
 
@@ -67,7 +70,7 @@ async def deploy_kratos_external_idp_integrator(ops: OpsTest):
         "kratos-external-idp-integrator",
         "kratos-external-idp-integrator",
         channel="latest/stable",
-        base="ubuntu@22.04",
+        base=JAMMY_BASE,
         trust=False,
     )
 
@@ -80,7 +83,7 @@ async def deploy_login_ui(ops: OpsTest):
         "identity-platform-login-ui-operator",
         channel="latest/edge",
         revision=146,
-        base="ubuntu@22.04",
+        base=JAMMY_BASE,
         resources={"oci-image": "ghcr.io/canonical/identity-platform-login-ui:v0.21.2"},
     )
 
@@ -92,7 +95,7 @@ async def deploy_postgresql(ops: OpsTest):
         "postgresql-k8s",
         "postgresql-k8s",
         channel="14/stable",
-        base="ubuntu@22.04",
+        base=JAMMY_BASE,
         config={"plugin_pg_trgm_enable": "true", "plugin_btree_gin_enable": "true"},
         resources={
             "postgresql-image": "ghcr.io/canonical/charmed-postgresql@sha256:e2283194f7f8d9997fb06f0fd1ab0ec3938ce73ac001133bd8fd393ebe83acc7"
@@ -118,8 +121,7 @@ async def deploy_traefik_admin(ops: OpsTest):
         "traefik-k8s",
         "traefik-admin",
         channel="latest/stable",
-        revision=176,
-        base="ubuntu@20.04",
+        base=RESOLUTE_BASE,
         resources={"traefik-image": "docker.io/ubuntu/traefik:2-22.04"},
     )
 
@@ -131,8 +133,7 @@ async def deploy_traefik_public(ops: OpsTest):
         "traefik-k8s",
         "traefik-public",
         channel="latest/stable",
-        revision=176,
-        base="ubuntu@20.04",
+        base=RESOLUTE_BASE,
         resources={"traefik-image": "docker.io/ubuntu/traefik:2-22.04"},
     )
 
@@ -198,5 +199,5 @@ async def deploy_identity_platform(ops: OpsTest):
         ],
         raise_on_blocked=False,
         status="active",
-        timeout=2000,
+        timeout=1000,
     )
