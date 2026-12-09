@@ -7,8 +7,9 @@ from asyncio import gather
 
 from pytest_operator.plugin import OpsTest
 
-JAMMY_BASE="ubuntu@22.04"
-RESOLUTE_BASE="ubuntu@26.04"
+JAMMY_BASE = "ubuntu@22.04"
+RESOLUTE_BASE = "ubuntu@26.04"
+
 
 async def juju_cli_deploy(
     ops: OpsTest,
@@ -33,7 +34,7 @@ async def juju_cli_deploy(
         args += ["--resource", f"{name}={image}"]
     for key, value in (config or {}).items():
         args += ["--config", f"{key}={value}"]
-    #Use the juju CLI instead of `model.deploy`: libjuju can't pass OCI image resources for Charmhub charms.
+    # Use the juju CLI instead of `model.deploy`: libjuju can't pass OCI image resources for Charmhub charms.
     await ops.juju(*args, check=True, fail_msg=f"Failed to deploy {app}")
 
 
