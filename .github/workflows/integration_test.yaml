@@ -50,8 +50,18 @@ jobs:
           persist-credentials: false
       - name: Set up environment
         run: |
-          sudo snap install go --classic
-          go install github.com/canonical/spread/cmd/spread@latest
+          # snapd / proxy.golang.org are intermittently unreachable on a fresh runner
+          retry() {
+            for attempt in 1 2 3
+            do
+              "$@" && return 0
+              echo "::warning::'$*' failed (attempt $attempt of 3); retrying in 15s"
+              sleep 15
+            done
+            return 1
+          }
+          retry sudo snap install go --classic
+          retry go install github.com/canonical/spread/cmd/spread@latest
           pipx install tox poetry
       - name: Set up python environment
         uses: actions/setup-python@v5
@@ -142,6 +152,22 @@ jobs:
       - name: Disk usage
         timeout-minutes: 1
         run: df --human-readable
+      - name: Purge Docker
+        # GitHub-hosted runners ship Docker pre-installed and active; Canonical K8s requires
+        # no previous containerd/docker install. Purging it fully also means dropping the
+        # nftables rulesets Docker created.
+        if: ${{ startsWith(matrix.job.runner, 'ubuntu-') }}
+        timeout-minutes: 5
+        run: |
+          sudo apt-get remove --purge -y docker-ce docker-ce-cli containerd.io docker.io containerd 2>/dev/null || true
+          sudo nft flush ruleset
+          sudo ip link delete docker0 2>/dev/null || true
+      - name: Remove podman CNI bridge config
+        # Sorts before Cilium's conflist, so containerd may schedule pods on the podman bridge
+        # (10.88.0.0/16) before Cilium is ready
+        if: ${{ startsWith(matrix.job.runner, 'ubuntu-') }}
+        timeout-minutes: 1
+        run: sudo rm -f /etc/cni/net.d/87-podman-bridge.conflist
       - name: Checkout
         timeout-minutes: 3
         uses: actions/checkout@v4
@@ -155,13 +181,24 @@ jobs:
           phase: start
           markers: true
       - name: Set up environment
-        timeout-minutes: 5
-        run: sudo snap install charmcraft --classic
-      # TODO: remove when https://github.com/canonical/charmcraft/issues/2105 and
-      # https://github.com/canonical/charmcraft/issues/2130 fixed
-      - run: |
-          sudo snap install go --classic
-          go install github.com/canonical/spread/cmd/spread@latest
+        # leaves room for the retry budget on top of the ~3 min this step takes
+        timeout-minutes: 10
+        run: |
+          # snapd / proxy.golang.org are intermittently unreachable on a fresh runner
+          retry() {
+            for attempt in 1 2 3
+            do
+              "$@" && return 0
+              echo "::warning::'$*' failed (attempt $attempt of 3); retrying in 15s"
+              sleep 15
+            done
+            return 1
+          }
+          retry sudo snap install charmcraft --classic
+          # TODO: remove go/spread when https://github.com/canonical/charmcraft/issues/2105 and
+          # https://github.com/canonical/charmcraft/issues/2130 fixed
+          retry sudo snap install go --classic
+          retry go install github.com/canonical/spread/cmd/spread@latest
       - name: Download packed charm(s)
         timeout-minutes: 5
         uses: actions/download-artifact@v4
