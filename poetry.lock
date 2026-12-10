@@ -1543,7 +1543,7 @@ version = "4.4.1"
 description = "Pure-Python HTTP/2 protocol implementation"
 optional = false
 python-versions = ">=3.10"
-groups = ["main", "integration"]
+groups = ["main"]
 files = [
     {file = "h2-4.4.1-py3-none-any.whl", hash = "sha256:0e25f1462b23c9cb82d9eb02e28bc706dac2a68cb457c6a0d74d63c8a2a5d0e6"},
     {file = "h2-4.4.1.tar.gz", hash = "sha256:4e866ffb1a869ae14dd9b5e6beb5c24a13da0495ad72b65925ded182521c1516"},
@@ -1559,7 +1559,7 @@ version = "4.2.0"
 description = "Pure-Python HPACK header encoding"
 optional = false
 python-versions = ">=3.10"
-groups = ["main", "integration"]
+groups = ["main"]
 files = [
     {file = "hpack-4.2.0-py3-none-any.whl", hash = "sha256:858ac0b02280fa582b5080d68db0899c62a80375e0e5413a74970c5e518b6986"},
     {file = "hpack-4.2.0.tar.gz", hash = "sha256:0895cfa3b5531fc65fe439c05eb65144f123bf7a394fcaa56aa423548d8e45c0"},
@@ -1593,7 +1593,7 @@ version = "2.14.0"
 description = "A minimal low-level HTTP client."
 optional = false
 python-versions = ">=3.10"
-groups = ["main", "integration"]
+groups = ["main"]
 markers = "python_version < \"3.14\" and sys_platform != \"emscripten\""
 files = [
     {file = "httpcore2-2.14.0-py3-none-any.whl", hash = "sha256:4c4f64f4b544afeb778c42c0ffb5941b29e671157e90ed3f6dc787c4bca90cd1"},
@@ -1616,7 +1616,7 @@ version = "2.16.0"
 description = "A minimal low-level HTTP client."
 optional = false
 python-versions = ">=3.11"
-groups = ["main", "integration"]
+groups = ["main"]
 markers = "python_version >= \"3.14\" and sys_platform != \"emscripten\""
 files = [
     {file = "httpcore2-2.16.0-py3-none-any.whl", hash = "sha256:5c4358319f2602d984ad93182c9fee5160f22e9da7babdda870a5e7c4e2dc34f"},
@@ -1682,7 +1682,7 @@ version = "2.14.0"
 description = "The next generation HTTP client."
 optional = false
 python-versions = ">=3.10"
-groups = ["main", "integration"]
+groups = ["main"]
 markers = "python_version < \"3.14\""
 files = [
     {file = "httpx2-2.14.0-py3-none-any.whl", hash = "sha256:9d20c13a10bae1773a0be3b0f1e5beeb4bdd549bc3a2ba18efa32897c65403e4"},
@@ -1713,7 +1713,7 @@ version = "2.16.0"
 description = "The next generation HTTP client."
 optional = false
 python-versions = ">=3.11"
-groups = ["main", "integration"]
+groups = ["main"]
 markers = "python_version >= \"3.14\""
 files = [
     {file = "httpx2-2.16.0-py3-none-any.whl", hash = "sha256:fd2c5d7909e8d86fe92d53020c310ca0e4e431b838c207c5754b9bbf0308d49a"},
@@ -1743,7 +1743,7 @@ version = "1.0"
 description = "httpx2 transports for Emscripten/Pyodide, backed by the JavaScript fetch API."
 optional = false
 python-versions = ">=3.12"
-groups = ["main", "integration"]
+groups = ["main"]
 markers = "sys_platform == \"emscripten\" and python_version >= \"3.12\""
 files = [
     {file = "httpx2_jsfetch-1.0-py3-none-any.whl", hash = "sha256:cb916b707601e69a07721aabc8f3f6659be3a6893bc1ff5c6f9e02241df2da32"},
@@ -1774,7 +1774,7 @@ version = "6.1.0"
 description = "Pure-Python HTTP/2 framing"
 optional = false
 python-versions = ">=3.9"
-groups = ["main", "integration"]
+groups = ["main"]
 files = [
     {file = "hyperframe-6.1.0-py3-none-any.whl", hash = "sha256:b03380493a519fce58ea5af42e4a42317bf9bd425596f7a0835ffce80f1a42e5"},
     {file = "hyperframe-6.1.0.tar.gz", hash = "sha256:f630908a00854a7adeabd6382b43923a4c4cd4b821fcb527e6ab9e15382a3b08"},
@@ -2087,7 +2087,7 @@ version = "1.0.2"
 description = "Lightweight kubernetes client library"
 optional = false
 python-versions = ">=3.10"
-groups = ["main", "integration"]
+groups = ["main"]
 files = [
     {file = "lightkube-1.0.2-py3-none-any.whl", hash = "sha256:98ecfafb856ce27284842d2c4af718362c4802fe20dc9997a05dceb3c40195ed"},
     {file = "lightkube-1.0.2.tar.gz", hash = "sha256:13c770cfe13890afc32dcabf06490e256bd581b374bdc6f2e7553ed2ff868f0c"},
@@ -2108,7 +2108,7 @@ version = "1.37.0.8"
 description = "Models and Resources for lightkube module"
 optional = false
 python-versions = ">=3.9"
-groups = ["main", "integration"]
+groups = ["main"]
 files = [
     {file = "lightkube_models-1.37.0.8-py3-none-any.whl", hash = "sha256:fe5a16a2a266fd1a5a1472d6f1ee873dbc85d690bc8d60512b1e01157a3d6745"},
     {file = "lightkube_models-1.37.0.8.tar.gz", hash = "sha256:07a350c76cbf290dd794075ea8e0147ac6cd35297755b391b72676ceef17c858"},
@@ -2394,7 +2394,7 @@ version = "0.22.0"
 description = "A fast serialization and validation library, with builtin support for JSON, MessagePack, YAML, and TOML."
 optional = false
 python-versions = ">=3.10"
-groups = ["main", "integration"]
+groups = ["main"]
 files = [
     {file = "msgspec-0.22.0-cp310-cp310-macosx_10_9_x86_64.whl", hash = "sha256:f3413e3647275f787b21b4dfb4836a59a1a5acf1018ab1d45843b1d7edf15c22"},
     {file = "msgspec-0.22.0-cp310-cp310-macosx_11_0_arm64.whl", hash = "sha256:38c5b9bd347bc9abbcee40752be3c5117854e891ea7a1881a56d4b3dec58c5e7"},
@@ -2495,29 +2495,6 @@ files = [
     {file = "mypy_extensions-1.2.0-py3-none-any.whl", hash = "sha256:993e7a20aa5671eb41a7132cf555af30062da99729601601b9a8382b11cae768"},
     {file = "mypy_extensions-1.2.0.tar.gz", hash = "sha256:c6e275a07f1c2fc096b62940452d0eaa3f3af7de45d704787866240a7c6d5a51"},
 ]
-
-[[package]]
-name = "oauth_tools"
-version = "0.1.2"
-description = "A collection of tools useful for testing oauth interface"
-optional = false
-python-versions = ">=3.7"
-groups = ["integration"]
-files = []
-develop = false
-
-[package.dependencies]
-httpx = "0.28.1"
-lightkube = "*"
-pytest = "*"
-pytest_operator = "*"
-pytest-playwright = "*"
-
-[package.source]
-type = "git"
-url = "https://github.com/canonical/iam-bundle"
-reference = "921d113325eed156e5b54f97c42e6c50810180c0"
-resolved_reference = "921d113325eed156e5b54f97c42e6c50810180c0"
 
 [[package]]
 name = "oauthlib"
@@ -4061,7 +4038,7 @@ version = "0.10.5"
 description = "Verify certificates using native system trust stores"
 optional = false
 python-versions = ">=3.10"
-groups = ["main", "integration"]
+groups = ["main"]
 markers = "sys_platform != \"emscripten\""
 files = [
     {file = "truststore-0.10.5-py3-none-any.whl", hash = "sha256:9aaaedaefaf06d8b206278cf8b5012bc897f485a874503501e12d776df78951c"},
@@ -4488,4 +4465,4 @@ h11 = ">=0.16.0,<1"
 [metadata]
 lock-version = "2.1"
 python-versions = ">=3.10,<4.0"
-content-hash = "c31c8a24d126e18b49efe06cea06b6159a1e1e9daa062c8f7aa6c0677297a47d"
+content-hash = "30c7a05e41eddebb7c7e700453cbcc6463e7fe45d539e3c73da00d2cc0b460ba"

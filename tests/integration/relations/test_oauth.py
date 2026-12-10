@@ -11,9 +11,6 @@ import pytest
 import requests
 from juju.client.client import Action
 from juju.model import Model
-from oauth_tools import (
-    deploy_identity_bundle,
-)
 from pytest_operator.plugin import OpsTest
 
 from opensearch_single_kernel.common.statuses import (
@@ -21,8 +18,9 @@ from opensearch_single_kernel.common.statuses import (
 )
 from tests.integration.conftest import APP_NAME, CONFIG_OPTS
 from tests.integration.helpers import get_leader_unit_ip, wait_until
-
-pytest_plugins = ["oauth_tools.fixtures"]
+from tests.integration.relations.hydra import (
+    deploy_identity_platform,
+)
 
 IDENTITY_PLATFORM_NAME = "identity-platform"
 DATA_INTEGRATOR_NAME = "data-integrator"
@@ -78,13 +76,9 @@ async def test_deploy(
             config=DATA_INTEGRATOR_CONFIG,
         ),
     )
-    await deploy_identity_bundle(
-        ops_test=k8s_ops,
-        bundle_url="./tests/integration/bundle-iam.yaml",
-    )
+    await deploy_identity_platform(k8s_ops)
     await gather(
         ops_test.model.wait_for_idle(timeout=1000),
-        k8s_ops.model.wait_for_idle(timeout=1000),
     )
 
 
